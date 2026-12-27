@@ -1,0 +1,49 @@
+<!doctype html><html lang="hi-Latn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>7th Heaven table order</title>
+<meta name="claude:search" content="A demo of restaurant table ordering for 7th Heaven, Madhepura. Pick dishes, send the order to a kitchen screen, watch a wait timer, play a quiz, call a waiter and split the bill.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:#170d08;color:#ffeeda;font:16px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:12px 16px 40px}h2{color:#ff7a33}
+button,input,select{font:inherit;color:inherit;background:#2c1a10;border:1px solid #5a3924;border-radius:12px;padding:9px 12px}
+button{cursor:pointer}.go,.on{background:#f26a21;color:#1c0c03;font-weight:700}.go{width:100%;margin-top:10px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:6px 0}nav button{white-space:nowrap}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #3d271a}
+.big{font-size:4rem;text-align:center;margin:10px}input{width:100%;margin-top:10px}
+</style></head><body><main><b>7th Heaven, table <span id="tb"></span></b><br><small>Demo: order asli kitchen tak nahi jata.</small>
+<nav id="tabs"></nav><div id="v" aria-live="polite"></div></main><script>
+const D={
+"Snacks|m":"Salted Fries 120,Pizza Fries 130,Magic Masala Fries 130,Veggie Nuggets 110,Cheese Corn Balls 130,Nachos with Cheese 215,Manchurian 190,Indo Chinese Paneer Chilli 210,Garlic Bread with Cheese 130",
+"Pizza & Burger|m":"Margherita Pizza 175,Veggie Lover Pizza 190,Indo Masala Paneer Pizza 215,Veggie Burger with Fries 155,Potato Cheese Blast Burger with Fries 185,Veggie Burger 99",
+"Sandwich & Roll|m":"Mumbai Se Aya Mera Toast 90,Cheese & Chilli Toast 95,Pizza Sandwich 105,Vegetable Cheese Grilled Sandwich 130,Veggie Delight Kathi Roll 175,Paneer Tikka Kathi Roll 265",
+"Meals|m":"Fried Rice 165,Hakka Noodles 165,Arabbiatta Pasta 210,Alfredo Pasta 235,Chinese Sizzler 325,Manchow Soup 140",
+"Drinks|d":"Mint Mojito 110,Lemon Iced Tea 110,Mango Milkshake 135,Kulfi Milkshake 150,Cold Coffee Frappe 130,Cappuccino 110,Café Mocha 110",
+"Desserts|s":"Pineapple Pudding Glass 65,Donut Double Trouble 65,Walnut Brownie 70,Lava Cake 65,Tiramisu Tub 99,Vanilla Ice Cream 65,Honey & Butter Waffle 120,Nutella Madness Waffle 130",
+"Cakes|c":"Pineapple Cake ½ kg 310,Black Forest Cake ½ kg 310,Blueberry Bliss Cake ½ kg 414,Mango Tango Cake ½ kg 485,R.V. Cream Cheese Cake ½ kg 535,Lotus Biscoff Cake ½ kg 615,Rasmalai Cake ½ kg 685,Motichoor Cake ½ kg 685,Classic Pastry 75"
+};
+const all=Object.entries(D).flatMap(([k,v])=>v.split(',').map(s=>{const i=s.lastIndexOf(' ');return{n:s.slice(0,i),p:+s.slice(i+1),c:k.split('|')[0]}}));
+const table=(location.hash.match(/^#t(\d+)$/)||[0,5])[1];
+let tab='Menu',cat='Snacks',cart={},orders=[],spice='Medium',note='',calls=0,split=1,pay='',qi=0,score=0;
+const $=i=>document.getElementById(i);
+const Q=[['Paneer kis cheez se banta hai?',['Doodh','Aata','Chawal'],0],['Tiramisu mein kaunsa flavour hota hai?',['Aam','Coffee','Pudina'],1],['Hakka noodles kis style ki dish hai?',['Italian','Mexican','Indo-Chinese'],2]];
+const btn=(a,v,t,c)=>`<button data-a="${a}" data-v="${v}" class="${c||''}">${t}</button>`;
+const sum=o=>o.reduce((s,x)=>s+x.p*x.q,0);
+const items=()=>Object.entries(cart).map(([i,q])=>({...all[i],q}));
+const lines=o=>o.map(x=>`<div class="row"><span>${x.q} × ${x.n}</span><span>₹${x.p*x.q}</span></div>`).join('');
+const views={
+Menu:()=>`<nav>${[...new Set(all.map(x=>x.c))].map(c=>btn('cat',c,c,c==cat?'on':'')).join('')}</nav>`+all.map((x,i)=>x.c!=cat?'':`<div class="row"><span>${x.n}<br><small>₹${x.p}</small></span><span>${cart[i]?btn('dec',i,'−')+' '+cart[i]+' ':''}${btn('inc',i,'+')}</span></div>`).join('')+(items().length?btn('tab','Order',`Order dekho ₹${sum(items())}`,'go'):''),
+Order:()=>items().length?`<h2>Aapka order</h2>${lines(items())}<p>Teekha kitna?</p>${['Kam','Medium','Tez'].map(s=>btn('spice',s,s,s==spice?'on':'')).join(' ')}<input id="note" placeholder="Allergy ya koi request" value="${note.replace(/[&<"]/g,'')}">${btn('send','','Kitchen mein bhejo','go')}`:'<p>Order khali hai. Menu se dish add karo.</p>',
+Status:()=>{const o=orders.filter(x=>!x.done).pop();if(!o)return orders.length?'<h2>Khana ready hai!</h2>':'<p>Abhi koi order nahi.</p>';const s=Math.max(0,Math.ceil((o.end-Date.now())/1000));return `<h2>Khana ban raha hai</h2><div class="big">${s/60|0}:${String(s%60).padStart(2,'0')}</div><p>Tab tak quiz khelo.</p>${btn('tab','Quiz','Quiz shuru karo','go')}`},
+Quiz:()=>qi<Q.length?`<h2>${Q[qi][0]}</h2>${Q[qi][1].map((a,i)=>btn('ans',i,a,'go').replace('go','go')).join('')}<p>Score: ${score}</p>`:`<h2>Score ${score}/${Q.length}</h2>${btn('again','','Phir khelo','go')}`,
+Bill:()=>{const o=orders.flatMap(x=>x.items),t=sum(o);return o.length?`<h2>Aapka bill</h2>${lines(o)}<h2>₹${t} + tax</h2><p>Kitne log baatenge?</p>${[1,2,3,4].map(n=>btn('split',n,n,n==split?'on':'')).join(' ')}<p>Har ek: ₹${Math.ceil(t/split)} + tax</p>${['Cash','UPI','Card'].map(p=>btn('pay',p,p,p==pay?'on':'')).join(' ')}${pay?`<p>${pay} chuna. Counter par payment karein.</p>`:''}`:'<p>Pehle order bhejo, phir bill banega.</p>'},
+Kitchen:()=>`<h2>Kitchen screen</h2>${calls?btn('seen','',`Table ${table} waiter bula raha hai. Aa gaye`,'go'):''}`+(orders.map((o,i)=>`<h3>Table ${table}, teekha: ${o.spice}</h3>${lines(o.items)}<p>${o.note.replace(/</g,'&lt;')}</p>${o.done?'Served':btn('done',i,'Ready mark karo','go')}`).join('')||'<p>Koi naya order nahi.</p>')};
+function draw(){$('tb').textContent=table;$('tabs').innerHTML=['Menu','Order','Status','Bill','Kitchen'].map(t=>btn('tab',t,t,t==tab?'on':'')).join('')+btn('call','',calls?'Waiter aa raha hai':'Waiter bulao');$('v').innerHTML=views[tab]()}
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const{a,v}=b.dataset;
+if(a=='tab')tab=v;if(a=='cat')cat=v;if(a=='inc')cart[v]=(cart[v]||0)+1;if(a=='dec'&&!--cart[v])delete cart[v];if(a=='spice')spice=v;
+if(a=='send'){orders.push({items:items(),spice,note,end:Date.now()+720000});cart={};note='';pay='';tab='Status'}
+if(a=='call')calls=1;if(a=='seen')calls=0;if(a=='done')orders[v].done=1;if(a=='split')split=+v;if(a=='pay')pay=v;
+if(a=='ans'){if(+v==Q[qi][2])score++;qi++}if(a=='again')qi=score=0;draw()};
+document.oninput=e=>{if(e.target.id=='note')note=e.target.value};
+setInterval(()=>tab=='Status'&&draw(),1000);draw();
+</script></body></html>
